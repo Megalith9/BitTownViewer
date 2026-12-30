@@ -61,3 +61,8 @@ Command line:
 
 `source` holds the C# code and `build.ps1`, which needs the .NET SDK. `FORMATS.md` documents the file formats.
 `source\python-version` is the earlier browser-based viewer. The program does not use it.
+
+## License
+
+The program and its source are under the [MIT license](LICENSE). This does not cover the games: models, textures and
+other data exported from them still belong to their owners.
