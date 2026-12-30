@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIT TOWN model viewer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="left">
+  <div id="games" role="tablist"></div>
+  <input id="search" type="search" placeholder="Filter files" aria-label="Filter files">
+  <div id="kinds"></div>
+  <div id="files"></div>
+</aside>
+<main id="stage">
+  <canvas id="gl"></canvas>
+  <div id="flat" hidden></div>
+  <pre id="text" hidden></pre>
+  <div id="toolbar">
+    <label><input type="checkbox" data-opt="textured" checked>Textures</label>
+    <label><input type="checkbox" data-opt="lit" checked>Lighting</label>
+    <label><input type="checkbox" data-opt="vcol" checked>Vertex colour</label>
+    <label><input type="checkbox" data-opt="wire">Wireframe</label>
+    <label><input type="checkbox" data-opt="cull" checked>Cull back faces</label>
+    <label><input type="checkbox" data-opt="grid" checked>Grid</label>
+    <label><input type="checkbox" data-opt="burner">Afterburner</label>
+    <label><input type="checkbox" data-opt="joints">Nodes</label>
+    <label><input type="checkbox" data-opt="points">Lights and effects</label>
+    <label><input type="checkbox" data-opt="jud">Collision</label>
+    <label title="Show the meshes that parts switch to when destroyed"><input type="checkbox" data-opt="alt">Destroyed state</label>
+    <button id="frame" title="Frame the model (F)">Frame</button>
+  </div>
+  <div id="status">Pick a file on the left.</div>
+  <div id="play" hidden>
+    <select id="clip" aria-label="Motion"></select>
+    <button id="toggle">Pause</button>
+    <input id="time" type="range" min="0" max="1" step="0.01" value="0" aria-label="Frame">
+    <output id="timeout">0</output>
+    <label>Speed <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select></label>
+  </div>
+</main>
+<aside id="right">
+  <div id="tabs" role="tablist">
+    <button data-tab="parts" class="on">Parts</button>
+    <button data-tab="motion">Motion</button>
+    <button data-tab="textures">Textures</button>
+    <button data-tab="info">Info</button>
+  </div>
+  <div class="panel" id="p-parts"></div>
+  <div class="panel" id="p-motion" hidden></div>
+  <div class="panel" id="p-textures" hidden></div>
+  <div class="panel" id="p-info" hidden></div>
+</aside>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# built program: attached to the releases page
+BitTownViewer.exe
+__pycache__/
+*.pyc
