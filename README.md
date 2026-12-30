@@ -1,14 +1,11 @@
 # BIT TOWN Model Viewer
 
-Opens the models of Lethal Skies, Lethal Skies II and Space War Attack from the extracted game files and exports them
-as FBX with their textures. Game files are only read, never changed.
-
-`BitTownViewer.exe` is the whole program. Download it from the [Releases page](https://github.com/Megalith9/BitTownViewer/releases). It needs 64-bit Windows 10 or 11 and nothing else, and can be copied anywhere.
+A vibecoded tool that opens the models of Lethal Skies, Lethal Skies II and Space War Attack from the extracted game files and exports them
+as FBX with their textures.
 
 ## Load
 
-Use **Open files** or **Open folder**, or drop files and folders on the window. The last opened folder is loaded again
-at the next start. If the program sits next to the game folders it finds them by itself.
+Use **Open files** or **Open folder**, or drop files and folders on the window. 
 
 | Kind | Files |
 |---|---|
@@ -17,7 +14,7 @@ at the next start. If the program sits next to the game folders it finds them by
 | Images | `.tim`, `.grp` |
 
 Many models take their texture from a `.tim` file next to them, so open them where they are instead of copying a single
-`.dat` elsewhere. If a texture is missing or wrong, choose another image in the Textures tab; the export uses that choice.
+`.dat` elsewhere. If a texture is missing or wrong, you can choose another image in the Textures tab.
 
 ## Export
 
@@ -28,9 +25,9 @@ Many models take their texture from a `.tim` file next to them, so open them whe
 Each export is one `.fbx` file plus a folder `<name>_textures` with PNG images. The textures are also stored inside the
 FBX unless you switch that off. The file holds:
 
-- one object per part, in the original hierarchy, with its origin on the hinge;
-- normals, texture coordinates, materials and, where the game has them, vertex colours;
-- every recorded motion, and one animation per group of moving parts (landing gear, flaps, canopy and so on).
+- One object per part, in the original hierarchy, with its origin on the hinge.
+- Normals, texture coordinates, materials and, where the game has them, vertex colours.
+- Every recorded motion, and one animation per group of moving parts (landing gear, flaps, canopy, etc).
 
 The scale is 1 unit = 1 metre, Y up, nose towards +Z. The files were tested with Blender 4.5 and 5.0.
 
@@ -53,7 +50,7 @@ Command line:
 ## Known limits
 
 - Lighting in the 3D view is an approximation, and environment reflections are not drawn or exported.
-- The game files store no animation speed. 30 frames per second is used.
+- The game files store no animation speed so 30 FPS is used.
 - Parts shown as "Type 37" and similar are not identified.
 - `CHIP.dat`, `OILDUMMY.dat` and `LINE04.dat` hold no usable geometry.
 
