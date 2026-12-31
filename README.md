@@ -57,7 +57,6 @@ Command line:
 ## Source
 
 `source` holds the C# code and `build.ps1`, which needs the .NET SDK. `FORMATS.md` documents the file formats.
-`source\python-version` is the earlier browser-based viewer. The program does not use it.
 
 ## License
 
