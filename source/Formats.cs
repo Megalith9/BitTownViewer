@@ -194,7 +194,7 @@ namespace BitTown
             return t;
         }
 
-        public static List<Chunk> Load(string path) => FromBytes(File.ReadAllBytes(path), Path.GetFileName(path));
+        public static List<Chunk> Load(string path) => FromBytes(GameFile.ReadAllBytes(path), Path.GetFileName(path));
 
         public static List<Chunk> FromBytes(byte[] d, string name)
         {
@@ -367,7 +367,7 @@ namespace BitTown
         public static int SlotOf(string path)
         {
             var h = new byte[20];
-            try { using (var f = File.OpenRead(path)) if (f.Read(h, 0, 20) < 20) return -1; }
+            try { using (var f = GameFile.OpenRead(path)) if (f.Read(h, 0, 20) < 20) return -1; }
             catch (IOException) { return -1; }
             catch (UnauthorizedAccessException) { return -1; }
             return Chunk.IsTim(h) && (h[4] & 8) != 0 ? Bin.U16(h, 14) : -1;
@@ -970,13 +970,13 @@ namespace BitTown
         public static bool IsTiled(string rsx)
         {
             var h = new byte[12];
-            using (var f = File.OpenRead(rsx)) f.Read(h, 0, 12);
+            using (var f = GameFile.OpenRead(rsx)) f.Read(h, 0, 12);
             return Bin.U32(h, 8) - Bin.U32(h, 4) == 5984;
         }
 
         public static float[] Heights(string path)
         {
-            var b = File.ReadAllBytes(path);
+            var b = GameFile.ReadAllBytes(path);
             var v = new float[1600 * 81];
             string ext = Path.GetExtension(path).ToLowerInvariant();
             if (ext == ".vty") Buffer.BlockCopy(b, 0, v, 0, v.Length * 4);
@@ -992,12 +992,12 @@ namespace BitTown
         public static List<string> ColourFiles(string path)
         {
             if (Path.GetExtension(path).ToLowerInvariant() == ".rsx") return new List<string> { path };
-            return Directory.GetFiles(Path.GetDirectoryName(path)).Where(f => f.ToLowerInvariant().EndsWith(".map")).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            return GameFile.Files(Path.GetDirectoryName(path)).Where(f => f.ToLowerInvariant().EndsWith(".map")).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         public static Texture Colours(string path)
         {
-            var b = File.ReadAllBytes(path);
+            var b = GameFile.ReadAllBytes(path);
             bool map = path.ToLowerInvariant().EndsWith(".map");
             uint[] offs = map ? null : Mesh.Offsets(b).offs;
             var pal = Texture.PaletteFromGs(b, map ? 0 : (int)offs[1599] + 5984);
@@ -1054,7 +1054,7 @@ namespace BitTown
         /// <summary>Canyon maps (M04, M12, M16): (u, v, height), RGBA and (grid index, strip flag) per vertex.</summary>
         public static Mesh Canyon(string path, out int slot)
         {
-            var b = File.ReadAllBytes(path);
+            var b = GameFile.ReadAllBytes(path);
             var m = new Mesh();
             var g = new Group();
             slot = -1;
@@ -1187,13 +1187,13 @@ namespace BitTown
                 foreach (var d in new[] { "aircraft", "others" })
                 {
                     string q = Path.Combine(up, d);
-                    if (Directory.Exists(q) && !dirs.Contains(q, StringComparer.OrdinalIgnoreCase)) dirs.Add(q);
+                    if (GameFile.DirExists(q) && !dirs.Contains(q, StringComparer.OrdinalIgnoreCase)) dirs.Add(q);
                 }
             var found = new List<(int rank, int common, string name, string path, int slot)>();
             for (int r = 0; r < dirs.Count; r++)
             {
                 string[] files;
-                try { files = Directory.GetFiles(dirs[r]); }
+                try { files = GameFile.Files(dirs[r]); }
                 catch (IOException) { continue; }
                 catch (UnauthorizedAccessException) { continue; }
                 foreach (var f in files)
@@ -1228,9 +1228,9 @@ namespace BitTown
             if (ext == ".tim") return FileKind.Image;
             if (ext == ".hei") return FileKind.Terrain;
             if (ext == ".vty")                                                      // canyon maps have the same ground, textured, in the .rsx
-                return !File.Exists(Path.ChangeExtension(p, ".map")) && File.Exists(Path.ChangeExtension(p, ".rsx")) ? FileKind.None : FileKind.Terrain;
+                return !GameFile.Exists(Path.ChangeExtension(p, ".map")) && GameFile.Exists(Path.ChangeExtension(p, ".rsx")) ? FileKind.None : FileKind.Terrain;
             if (ext != ".rsx" && ext != ".dat" && ext != ".pac" && ext != ".grp") return FileKind.None;
-            using (var f = File.OpenRead(p))
+            using (var f = GameFile.OpenRead(p))
             {
                 var h = new byte[4096];
                 int got = f.Read(h, 0, h.Length);
@@ -1240,7 +1240,7 @@ namespace BitTown
                 {
                     if ((Bin.U32(h, 0) & 0xFFFFFF) != 1600) return FileKind.Model;
                     string stem = p.Substring(0, p.Length - 3);
-                    return File.Exists(stem + "vty") && File.Exists(stem + "map") ? FileKind.None : FileKind.Terrain;
+                    return GameFile.Exists(stem + "vty") && GameFile.Exists(stem + "map") ? FileKind.None : FileKind.Terrain;
                 }
                 if (Chunk.IsTim(h)) return FileKind.Image;
                 if (Bin.Tag(h, 0, "BTPK")) return Path.GetFileName(p).ToLowerInvariant().StartsWith("mission") ? FileKind.Script : FileKind.Model;

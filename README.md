@@ -1,14 +1,18 @@
 # BIT TOWN Model Viewer
 
-A vibecoded tool that opens the models of Lethal Skies, Lethal Skies II and Space War Attack from the extracted game files and exports them
-as FBX with their textures.
+A vibecoded tool that opens the models of Lethal Skies, Lethal Skies II and Space War Attack from the PS2 disc images or the
+extracted game files and exports them as FBX with their textures.
 
 ## Load
 
-Use **Open files** or **Open folder**, or drop files and folders on the window. 
+Use **Open files** or **Open folder**, or drop disc images, files and folders on the window.
+
+Disc images are read directly, nothing has to be extracted. Opening a folder also finds the images of the three games
+in it.
 
 | Kind | Files |
 |---|---|
+| PS2 discs | `.iso`, `.bin` with or without `.cue` (not compressed: no `.chd`, `.cso`) |
 | Models | `.dat`, `.pac`, `.rsx` |
 | Terrain | `.vty`, `.hei`, map `.rsx` |
 | Images | `.tim`, `.grp` |
@@ -36,6 +40,8 @@ Command line:
 ```powershell
 .\BitTownViewer.exe --export "model.dat" "model.fbx"
 .\BitTownViewer.exe --batch "Lethal Skies II" "D:\Export"
+.\BitTownViewer.exe --batch "Lethal Skies II.iso" "D:\Export"
+.\BitTownViewer.exe --export "Lethal Skies II.iso\DATA\BIT\AIRCRAFT\model.dat" "model.fbx"
 ```
 
 ## View

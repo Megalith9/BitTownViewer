@@ -40,7 +40,7 @@ namespace BitTown
         readonly Button play = new Button { Text = "Pause", Anchor = AnchorStyles.Left, AutoSize = true };
         readonly TrackBar time = new TrackBar { TickStyle = TickStyle.None, Dock = DockStyle.Fill, AutoSize = false };
         readonly Label frameLabel = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Anchor = AnchorStyles.Left };
-        readonly ToolStripStatusLabel status = new ToolStripStatusLabel("Open a folder or drop model files on this window.") { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+        readonly ToolStripStatusLabel status = new ToolStripStatusLabel("Open a disc image or a folder, or drop files on this window.") { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
         readonly Label hint = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, Dock = DockStyle.Fill };
         readonly Timer timer = new Timer { Interval = 15 };
         readonly Stopwatch clock = new Stopwatch();
@@ -122,7 +122,7 @@ namespace BitTown
 
             var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, RenderMode = ToolStripRenderMode.System, Padding = new Padding(4, 2, 4, 2) };
             ToolStripButton Tool(string text, string tip, EventHandler click) { var b = new ToolStripButton(text, null, click) { ToolTipText = tip, DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(6, 2, 6, 2) }; tools.Items.Add(b); return b; }
-            Tool("Open files", "Load model files (Ctrl+O)", (s, e) => OpenFiles());
+            Tool("Open files", "Load PS2 disc images (.iso, .bin/.cue) or model files (Ctrl+O)", (s, e) => OpenFiles());
             Tool("Open folder", "Load every model below a folder (Ctrl+Shift+O)", (s, e) => OpenFolder());
             tools.Items.Add(new ToolStripSeparator());
             needScene.Add(Tool("Export FBX", "Export the open model with its textures (Ctrl+E)", (s, e) => ExportOne()));
@@ -147,7 +147,7 @@ namespace BitTown
             files.NodeMouseClick += (s, e) => { if (e.Button == MouseButtons.Right) files.SelectedNode = e.Node; };
             var context = new ContextMenuStrip();
             context.Items.Add("Export FBX...", null, (s, e) => { if (files.SelectedNode?.Tag is Entry) ExportOne(); else ExportMany(); });
-            context.Items.Add("Show in Explorer", null, (s, e) => { if (files.SelectedNode?.Tag is Entry x) Process.Start("explorer.exe", $"/select,\"{x.Path}\""); });
+            context.Items.Add("Show in Explorer", null, (s, e) => { if (files.SelectedNode?.Tag is Entry x) Process.Start("explorer.exe", $"/select,\"{Disc.ImageOf(x.Path) ?? x.Path}\""); });
             context.Opening += (s, e) => { context.Items[0].Enabled = files.SelectedNode != null && Models(files.SelectedNode).Count > 0; context.Items[1].Enabled = files.SelectedNode?.Tag is Entry; };
             files.ContextMenuStrip = context;
 
@@ -207,7 +207,7 @@ namespace BitTown
             info.Font = script.Font = new Font("Consolas", Font.Size);
 
             var middle = new Panel { Dock = DockStyle.Fill };
-            hint.Text = "Open files or a folder, or drop them here.\r\n\r\nModels: .dat  .pac  .rsx        Terrain: .vty  .hei  .rsx        Images: .tim  .grp";
+            hint.Text = "Open a disc image, a folder or files, or drop them here.\r\n\r\nDisc images: .iso  .bin/.cue        Models: .dat  .pac  .rsx        Terrain: .vty  .hei  .rsx        Images: .tim  .grp";
             hint.BackColor = Color.FromArgb(58, 63, 69);
             hint.ForeColor = Color.Gainsboro;
             middle.Controls.AddRange(new Control[] { hint, view, imagePage, script, player, bar });
@@ -232,7 +232,7 @@ namespace BitTown
         const string Help =
             "Turn the model: drag\r\nMove: right drag, or Shift and drag\r\nZoom: mouse wheel\r\nSelect a part: click it\r\nFit in the view: F2\r\nPlay or pause a motion: Space\r\n\r\n" +
             "Export FBX writes one .fbx file and a folder with its textures as PNG.\r\nBatch export does the same for a whole folder.\r\n\r\n" +
-            "The command line works too:\r\n  BitTownViewer.exe --export model.dat model.fbx\r\n  BitTownViewer.exe --batch folder outputfolder";
+            "The command line works too:\r\n  BitTownViewer.exe --export model.dat model.fbx\r\n  BitTownViewer.exe --batch folder outputfolder\r\n  BitTownViewer.exe --batch game.iso outputfolder";
 
         static ImageList Icons()
         {
@@ -260,8 +260,8 @@ namespace BitTown
         {
             base.OnShown(e);
             if (startFiles.Length > 0) { AddPaths(startFiles); return; }
-            string last = Program.Get("Folder", "");
-            if (last != "" && Directory.Exists(last)) { AddPaths(new[] { last }); return; }
+            var last = Program.Get("Folder", "").Split('|').Where(GameFile.DirExists).ToArray();
+            if (last.Length > 0) { AddPaths(last); return; }
             string d = Path.GetDirectoryName(Application.ExecutablePath);                    // next to the game folders?
             for (int i = 0; i < 2 && d != null; i++, d = Path.GetDirectoryName(d))
                 try
@@ -283,21 +283,34 @@ namespace BitTown
 
         // ------------------------------------------------------------------ files
 
+        /// <summary>Last opened folder on the drive. The setting holds a folder, or one or more disc images separated by "|".</summary>
+        static string LastFolder()
+        {
+            string p = Program.Get("Folder", "").Split('|')[0];
+            return p != "" && Disc.ImageOf(p) is string image ? Path.GetDirectoryName(image) : p;
+        }
+
         void OpenFiles()
         {
-            using (var d = new OpenFileDialog { Multiselect = true, Title = "Open model files", InitialDirectory = Program.Get("Folder", ""),
-                Filter = "Game files|*.dat;*.pac;*.rsx;*.vty;*.hei;*.tim;*.grp|All files|*.*" })
-                if (d.ShowDialog(this) == DialogResult.OK) AddPaths(d.FileNames);
+            using (var d = new OpenFileDialog { Multiselect = true, Title = "Open disc images or model files", InitialDirectory = LastFolder(),
+                Filter = "Disc images and game files|*.iso;*.bin;*.img;*.cue;*.dat;*.pac;*.rsx;*.vty;*.hei;*.tim;*.grp|Disc images|*.iso;*.bin;*.img;*.cue|Game files|*.dat;*.pac;*.rsx;*.vty;*.hei;*.tim;*.grp|All files|*.*" })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                var discs = d.FileNames.Select(Disc.FromCue).Where(f => Disc.Open(f) != null).Distinct().ToArray();
+                if (discs.Length > 0) Program.Set("Folder", string.Join("|", discs));
+                AddPaths(d.FileNames);
+            }
         }
 
         void OpenFolder()
         {
-            using (var d = new FolderBrowserDialog { Description = "Choose the folder of a game, or the folder that holds all three games.", SelectedPath = Program.Get("Folder", ""), ShowNewFolderButton = false })
+            using (var d = new FolderBrowserDialog { Description = "Choose the folder of a game, or the folder that holds all three games.", SelectedPath = LastFolder(), ShowNewFolderButton = false })
                 if (d.ShowDialog(this) == DialogResult.OK) { Program.Set("Folder", d.SelectedPath); AddPaths(new[] { d.SelectedPath }); }
         }
 
         async void AddPaths(string[] paths)
         {
+            paths = paths.Select(Disc.FromCue).ToArray();
             UseWaitCursor = true;
             Say("Looking for models...");
             var known = new HashSet<string>(entries.Select(x => x.Path), StringComparer.OrdinalIgnoreCase);
@@ -307,7 +320,7 @@ namespace BitTown
                 var l = new List<Entry>();
                 foreach (var p in paths)
                 {
-                    if (Directory.Exists(p)) Scan(p.TrimEnd('\\'), p.TrimEnd('\\'), l, 0);
+                    if (GameFile.DirExists(p)) Scan(p.TrimEnd('\\'), p.TrimEnd('\\'), l, 0);
                     else if (File.Exists(p))
                     {
                         var e = Look(Path.GetDirectoryName(p), p);
@@ -320,7 +333,7 @@ namespace BitTown
             var fresh = found.Where(x => known.Add(x.Path)).ToList();
             entries.AddRange(fresh);
             var first = found.FirstOrDefault();
-            bool single = paths.Length > 0 && File.Exists(paths[0]) && first != null;
+            bool single = paths.Length > 0 && GameFile.Exists(paths[0]) && first != null;
             if (single && !Matches(first.Kind)) kinds.SelectedIndex = kinds.Items.Count - 1;
             FillFiles();
             if (skipped.Count > 0) Say($"No models, terrain or images in: {string.Join(", ", skipped)}");
@@ -345,9 +358,14 @@ namespace BitTown
         {
             try
             {
-                foreach (var f in Directory.GetFiles(dir).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) { var e = Look(root, f); if (e != null) l.Add(e); }
+                foreach (var f in GameFile.Files(dir).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (Disc.Open(f)?.IsGame == true) { Scan(f, f, l, 0); continue; }           // other discs in the folder are left alone
+                    var e = Look(root, f);
+                    if (e != null) l.Add(e);
+                }
                 if (depth < 12)
-                    foreach (var d in Directory.GetDirectories(dir).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) if (!Skip.Contains(Path.GetFileName(d))) Scan(root, d, l, depth + 1);
+                    foreach (var d in GameFile.Dirs(dir).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) if (!Skip.Contains(Path.GetFileName(d))) Scan(root, d, l, depth + 1);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
@@ -684,11 +702,42 @@ namespace BitTown
         void OtherSheet()
         {
             if (!(slots.SelectedItem is SlotItem k)) return;
-            using (var d = new OpenFileDialog { Title = "Use another image", Filter = "Game images|*.tim;*.dat;*.grp|All files|*.*", InitialDirectory = Path.GetDirectoryName(scene.FilePath) })
+            string image = Disc.ImageOf(scene.FilePath), file = image != null ? PickOnDisc(image) : null;
+            if (image != null && file == null) return;
+            if (string.IsNullOrEmpty(file))
+                using (var d = new OpenFileDialog { Title = "Use another image", Filter = "Game images|*.tim;*.dat;*.grp|All files|*.*", InitialDirectory = Path.GetDirectoryName(image ?? scene.FilePath) })
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    file = d.FileName;
+                }
+            try { scene.Choose(k.Slot, k.Number, scene.AddFile(k.Slot, file)); FillSheets(); view.Invalidate(); }
+            catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException || e is IndexOutOfRangeException) { Fail("That image could not be used.", e); }
+        }
+
+        /// <summary>Choose an image file of the disc, those next to the model first. Null = cancelled, "" = look on the drive instead.</summary>
+        string PickOnDisc(string image)
+        {
+            var found = new List<Entry>();
+            Scan(image, image, found, 0);
+            string here = Path.GetDirectoryName(scene.FilePath);
+            var l = found.Where(x => x.Kind == Finder.FileKind.Image).OrderBy(x => Path.GetDirectoryName(x.Path).Equals(here, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ToList();
+            using (var f = new Form { Text = "Use another image", Font = Font, ClientSize = new Size(420 * DeviceDpi / 96, 440 * DeviceDpi / 96), StartPosition = FormStartPosition.CenterParent, ShowIcon = false, ShowInTaskbar = false, MinimizeBox = false, MaximizeBox = false })
             {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-                try { scene.Choose(k.Slot, k.Number, scene.AddFile(k.Slot, d.FileName)); FillSheets(); view.Invalidate(); }
-                catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException || e is IndexOutOfRangeException) { Fail("That image could not be used.", e); }
+                var list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
+                list.Items.AddRange(l.Select(x => (object)x.Rel).ToArray());
+                if (l.Count > 0) list.SelectedIndex = 0;
+                var use = new Button { Text = "Use", DialogResult = DialogResult.OK, AutoSize = true, Enabled = l.Count > 0 };
+                var other = new Button { Text = "File on the drive...", DialogResult = DialogResult.Retry, AutoSize = true };
+                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+                var row = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(4) };
+                row.Controls.AddRange(new Control[] { cancel, other, use });
+                list.DoubleClick += (s, e) => { if (list.SelectedIndex >= 0) f.DialogResult = DialogResult.OK; };
+                f.Controls.Add(list);
+                f.Controls.Add(row);
+                f.AcceptButton = use;
+                f.CancelButton = cancel;
+                var r = f.ShowDialog(this);
+                return r == DialogResult.Retry ? "" : r == DialogResult.OK && list.SelectedIndex >= 0 ? l[list.SelectedIndex].Path : null;
             }
         }
 
@@ -963,9 +1012,13 @@ namespace BitTown
         {
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var r = new Dictionary<Entry, string>();
+            bool several = jobs.Select(x => x.Root).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any();
             foreach (var j in jobs)
             {
-                string stem = Path.ChangeExtension(j.Rel, null), n = stem;
+                string stem = Path.ChangeExtension(j.Rel, null);
+                if (several && j.Root != null && Disc.Open(j.Root) != null)                     // the games share file names: one folder per disc
+                    stem = Path.Combine(Path.GetFileNameWithoutExtension(j.Root).TrimEnd('.', ' '), stem);
+                string n = stem;
                 if (!used.Add(n)) n = stem + "_" + Path.GetExtension(j.Rel).TrimStart('.');
                 for (int i = 2; n != stem && !used.Add(n); i++) n = stem + "_" + i;
                 r[j] = n + ".fbx";

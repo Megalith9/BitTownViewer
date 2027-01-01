@@ -5,18 +5,41 @@ $csc = Get-ChildItem "$env:ProgramFiles\dotnet\sdk\*\Roslyn\bincore\csc.dll" | S
 if (-not $csc) { throw 'The .NET SDK (6 or newer) is needed to build.' }
 $fw = "$env:windir\Microsoft.NET\Framework64\v4.0.30319"
 
-# icon: a small delta wing, drawn here so the source needs no binary files
+# icon: the AGL mark with a thin outline on a transparent background, drawn here so the source needs no binary files.
+# Sizes below 48 show the emblem without the letters.
 Add-Type -AssemblyName System.Drawing
 $ico = Join-Path $env:TEMP 'bittownviewer.ico'
+$navy = [Drawing.Color]::FromArgb(6, 20, 46); $white = [Drawing.Color]::FromArgb(238, 241, 245); $red = [Drawing.Color]::FromArgb(196, 0, 6)
+$emblem = @(
+    @($white, @(0, 0, 660, 0, 660, 335, 520, 335, 520, 145, 0, 145)),
+    @($red, @(0, 175, 140, 175, 140, 365, 660, 365, 660, 530, 0, 530)))
+$letters = @(
+    @($white, @(20, 568, 210, 568, 230, 588, 230, 1113, 150, 1113, 150, 908, 80, 908, 80, 1113, 0, 1113, 0, 588), @(80, 636, 150, 636, 150, 828, 80, 828)),
+    @($white, @(278, 568, 450, 568, 470, 588, 470, 800, 394, 800, 394, 640, 338, 640, 338, 1030, 394, 1030, 394, 918, 372, 918, 372, 848, 470, 848, 470, 1093, 450, 1113, 278, 1113, 258, 1093, 258, 588)),
+    @($white, @(498, 568, 578, 568, 578, 1018, 660, 1018, 660, 1113, 498, 1113)))
 $pngs = foreach ($s in 16, 24, 32, 48, 64, 256) {
     $b = New-Object Drawing.Bitmap $s, $s
     $g = [Drawing.Graphics]::FromImage($b)
-    $g.SmoothingMode = 'AntiAlias'
-    $k = $s / 32.0
-    $pt = { param($v) , [Drawing.PointF[]]@(for ($i = 0; $i -lt $v.Count; $i += 2) { New-Object Drawing.PointF ($v[$i] * $k), ($v[$i + 1] * $k) }) }
-    $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(38, 50, 62))), 0, 0, $s - 1, $s - 1)
-    $g.FillPolygon((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(242, 163, 58))), (& $pt @(16, 3, 28, 23, 16, 19, 4, 23)))
-    $g.FillPolygon((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(255, 226, 180))), (& $pt @(16, 3, 19, 24, 16, 28, 13, 24)))
+    $g.PixelOffsetMode = 'Half'
+    $small = $s -lt 48
+    if ($small) { $shapes = $emblem; $h = 530; $line = 1; $k = ($s - 2) / 660 }
+    else { $shapes = $emblem + $letters; $h = 1113; $line = [Math]::Max(1, $s / 64); $k = ($s - 2 * $line) / $h; $g.SmoothingMode = 'AntiAlias' }
+    $x0 = ($s - 660 * $k) / 2; $y0 = ($s - $h * $k) / 2
+    $paths = foreach ($shape in $shapes) {
+        $path = New-Object Drawing.Drawing2D.GraphicsPath
+        for ($n = 1; $n -lt $shape.Count; $n++) {
+            $v = $shape[$n]
+            $path.AddPolygon([Drawing.PointF[]]@(for ($i = 0; $i -lt $v.Count; $i += 2) {
+                $x = $x0 + $v[$i] * $k; $y = $y0 + $v[$i + 1] * $k
+                if ($small) { $x = [Math]::Round($x); $y = [Math]::Round($y) }          # whole pixels keep the small sizes sharp
+                New-Object Drawing.PointF $x, $y
+            }))
+        }
+        , @($shape[0], $path)
+    }
+    $pen = New-Object Drawing.Pen $navy, (2 * $line)                                    # the inner half is painted over
+    foreach ($p in $paths) { $g.DrawPath($pen, $p[1]) }
+    foreach ($p in $paths) { $g.FillPath((New-Object Drawing.SolidBrush $p[0]), $p[1]) }
     $g.Dispose()
     $m = New-Object IO.MemoryStream
     $b.Save($m, [Drawing.Imaging.ImageFormat]::Png)
